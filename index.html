@@ -119,7 +119,7 @@ h2{font-size:1.1rem;margin:0;text-wrap:balance}
 .bar i.safe{background:var(--safe)} .bar i.pass{background:var(--pass)} .bar i.near{background:var(--near)} .bar i.far{background:var(--far)}
 .cd-cap{display:flex;justify-content:space-between;gap:8px;font-size:.82rem;color:var(--muted);flex-wrap:wrap;font-variant-numeric:tabular-nums}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{font-size:.78rem;border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--muted);background:var(--surface)}
+.chip{font-size:.78rem;border:1px solid var(--line);border-radius:12px;padding:3px 10px;line-height:1.55;color:var(--muted);background:var(--surface)}
 .chip.ok{color:var(--safe);border-color:var(--safe)} .chip.no{color:var(--near);border-color:var(--near)}
 .chip.warn{color:var(--pass);border-color:var(--pass)}
 .tag.alert{background:var(--alert);color:var(--alert-ink)}.alert-t{color:var(--alert);font-weight:700}.chip.alert{color:var(--alert);border:1.5px solid var(--alert);font-weight:700}.chip.hi{color:var(--hot);border-color:var(--hot);font-weight:600}
@@ -154,6 +154,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
   .panel,.card{break-inside:avoid}
 }
 .cd-hist{font-size:.82em;color:var(--muted);margin-top:2px}
+.basic{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:.84rem;margin:0;padding:8px 10px;border-radius:10px;background:var(--wait-bg)}.basic dt{color:var(--muted);white-space:nowrap}.basic dd{margin:0}.dim{color:var(--muted)}.chgv{color:var(--pass);font-weight:600}.cd-alert{font-size:.84rem;margin-top:4px;line-height:1.55}.yl{font-size:.84rem;color:var(--muted);line-height:1.6}.yl .y1{color:var(--safe);font-weight:700}.yl .y0{color:var(--near);font-weight:700}.yl .y5{font-weight:700}details.more>summary{color:var(--accent);font-weight:600;cursor:pointer}details.more[open]>summary{margin-bottom:6px}.more .chip{display:block;border-radius:10px;margin:6px 0}.more .mh{font-weight:700;margin-top:10px;color:var(--ink)}.more .chg{margin:6px 0}
 .cd-hist b{font-weight:600;padding:0 2px}
 .cd-hist b.hy{color:var(--safe)} .cd-hist b.hn{color:var(--near)} .cd-hist b.hm{color:var(--wait)}
 </style>
@@ -524,6 +525,28 @@ function st2Line(r){
   const it = o.it.map(x => `${esc(x[0])} ${x[1]}%`).join("、");
   return `<div class="subj">第二階段：統測占 ${o.sh}%${w ? `（${w}）` : ""}；${it}</div>`;
 }
+function basicHTML(r){                     /* 檢驗版46：基本資料集中成一個小表 */
+  const rows = [], nm = a => a.map(i => picks.has(i) ? `<b>${SUBJ[i]}</b>` : SUBJ[i]).join("、");
+  if (r.s1) { const same = r.s1.join() === r.s2.join();
+    rows.push(["採計科目", nm(r.s1) + (same ? "" : `<span class="dim">（第二階段加權：${nm(r.s2)}）</span>`)]); }
+  if (r.off) { const p = MULT[keyOf(r)];
+    const g = r.off.gt.map((x, i) => { const m5 = p && p.m5[i]; return `<span style="white-space:nowrap">${x[0].map(j => SUBJ[j]).join("＋")} ${x[1]} 倍${m5 != null && m5 !== x[1] ? `<span class="chgv">（115 年 ${m5} 倍）</span>` : ""}</span>`; }).join(" → ");
+    rows.push(["篩選關卡", g + (r.off.exp ? `<br>預計甄試 ${r.off.exp} 人${p && p.e5 !== r.off.exp ? `<span class="chgv">（115 年 ${p.e5} 人）</span>` : ""}` : "")]); }
+  const q6 = r.q116, q5 = r.q115 ?? r.q;
+  if (q6 != null || q5) rows.push(["名額", q6 == null ? `115 年 ${q5}` : !q5 ? `${q6}` : `${q6}${q6 !== q5 ? `<span class="${q6 < q5 ? "chgv" : "dim"}">（115 年 ${q5}，${q6 > q5 ? "增加" : "減少"} ${Math.round(Math.abs(q6 / q5 - 1) * 100)}%）</span>` : `<span class="dim">（和 115 年相同）</span>`}`]);
+  const o = ST2[keyOf(r)];
+  if (o && o.it) { const w = (o.w || []).map((x, i) => x ? `${SUBJ[i]}×${x}` : "").filter(Boolean).join("、");
+    rows.push(["第二階段", `統測 ${o.sh}%${w ? `<span class="dim">（${w}）</span>` : ""}；${o.it.map(x => `${esc(x[0])} ${x[1]}%`).join("、")}`]); }
+  if (r.tie && r.tie.length) rows.push(["同分比序", names(r.tie) + (r.off && r.off.cap ? `<span class="dim">（滿分 ${r.off.cap}，你 ${r.tie.reduce((a, i) => a + scores[i], 0)}）</span>` : "") + (r.tsrc && !r.tsrc.formal ? `<span class="chgv">（尚未用簡章核實）</span>` : "")]);
+  if (picks.size && r.s1) rows.push(["有把握科目", `採計 ${needs(r).length} 科，其中 ${hit(r)} 科是你點選的`]);
+  return rows.length ? `<dl class="basic">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>` : "";
+}
+function multNote(r){
+  if (!r.off) return "";
+  const p = MULT[keyOf(r)];
+  const t = ORD116[keyOf(r)] ? "116 篩選順序和 115 年不同：移到前面、留比較多人的科目，門檻可能略降；移到後面、只留比較少人的科目，門檻可能略升。113～115 年回頭檢查時，這類影響多大很不穩定，所以預估分數沒有跟著調。" : p && p.c ? "116 倍率和 115 年不同：倍率變大，門檻通常會下降（變小則上升），但 113～115 年回頭檢查時，影響多大很不穩定，所以預估分數沒有跟著調。" : "";
+  return t ? `<div class="cd-hist">${t}</div>` : "";
+}
 function subjLine(r){
   if (!r.s1) return offLine(r) + st2Line(r);
   const same = r.s1.join() === r.s2.join();
@@ -532,15 +555,32 @@ function subjLine(r){
   const fit = picks.size ? `<div class="subj"><b>採計 ${nd.length} 科，其中 ${h} 科是你點選的有把握科目</b></div>` : "";
   return `<div class="subj">116 採計科目：${nm(r.s1)}${same ? "（第一、二階段相同）" : `；第二階段加權採 ${nm(r.s2)}`}</div>${offLine(r)}${st2Line(r)}${fit}`;
 }
+function nbShort(c, you){                  /* 檢驗版46：卡片上只放一句報名人數提醒，完整說明收進「詳細說明」 */
+  const d = v => you >= v ? (you === v ? "你剛好達到" : `你多 ${you - v} 分`) : `你差 ${v - you} 分`;
+  const no = `若<b class="alert-t">不足</b>，報名者都可能通過。`;
+  if (c.full != null) return `若報名<b class="alert-t">足額</b>，門檻約 <b class="alert-t">${c.full} 分</b>（${d(c.full)}）；${no}`;
+  if (!c.nbx) return "";
+  const t = c.nbx;
+  if (t[0] === "max") return `若報名<b class="alert-t">足額</b>，門檻可能接近 <b class="alert-t">${t[3]} 分</b>（${d(t[3])}）；${no}`;
+  if (t[0] === "none") return `近年都疑似報名不足；116 若報名變多，門檻可能明顯變高。`;
+  return t[7] != null ? `116 改科目，若報名<b class="alert-t">足額</b>粗估約 <b class="alert-t">${t[7]} 分</b>（${d(t[7])}）；${no}` : `116 改科目，足額時的門檻無法換算；${no}`;
+}
 function condHTML(x){
   const c = x.c, en = effNeed(c), pct = en > 0 ? Math.min(100, Math.round(x.you / en * 100)) : 100;
-  const range = c.lo === c.hi ? `${c.need}` : `${c.lo}～${c.hi}`;
-  const tag = (c.full != null || c.nbx ? `<span class="tag alert">報名人數提醒</span>` : "") + (x.nos ? `<span class="tag">前關取消</span>` : "") + (x.you >= effNeed(c) ? (c.safe != null ? (x.you >= c.safe ? `<span class="tag">過安全線 ${c.safe}</span>` : `<span class="tag">距安全線 ${c.safe} 差 ${c.safe - x.you} 分</span>`) : c.safeOver ? `<span class="tag">此關不列穩穩</span>` : "") : "") + (c.m === "x" ? `<span class="tag">換算</span>` : c.m === "i" ? `<span class="tag">粗估</span>` : c.m === "v" ? `<span class="tag">V11 參考</span>` : c.m === "f" ? `<span class="tag">補估</span>` : "");
+  const range = c.lo === c.hi ? "" : `（範圍 ${c.lo}～${c.hi}）`;
+  const ns = nbShort(c, x.you);
+  const tag = (ns ? `<span class="tag alert">報名人數提醒</span>` : "") + (x.nos ? `<span class="tag">前關取消</span>` : "") + (x.you >= effNeed(c) ? (c.safe != null ? (x.you >= c.safe ? `<span class="tag">過安全線 ${c.safe}</span>` : `<span class="tag">距安全線 ${c.safe} 差 ${c.safe - x.you} 分</span>`) : c.safeOver ? `<span class="tag">此關不列穩穩</span>` : "") : "") + (c.m === "x" ? `<span class="tag">換算</span>` : c.m === "i" ? `<span class="tag">粗估</span>` : c.m === "v" ? `<span class="tag">V11 參考</span>` : c.m === "f" ? `<span class="tag">補估</span>` : "");
+  const need = c.v11 != null && c.v11 !== c.need ? `${Math.min(c.need, c.v11)} 或 ${Math.max(c.need, c.v11)}` : x.splitA ? `${effNeed(c)} 或 ${c.aV}` : `${c.need}`;
   return `<div class="cd">
-    <div class="cd-top"><span class="lab">${esc(label(c))}${tag}</span><span class="res ${x.st}">${x.split || x.splitA ? "在兩種預估之間" : marginText(x.m)}</span></div>${x.split ? `<div class="cd-hist">兩種算法對 116 門檻的預估不同（${Math.min(c.need, c.v11)} 和 ${Math.max(c.need, c.v11)}），你剛好落在中間：往年類似情況約一半通過，依兩種算法平均的通過機會分類。</div>` : x.splitA ? `<div class="cd-hist">116 預估 ${effNeed(c)}，另一種算法估 ${c.aV}，你落在中間：依兩種算法平均的通過機會分類。</div>` : ""}
+    <div class="cd-top"><span class="lab">${esc(label(c))}${tag}</span><span class="res ${x.st}">${x.split || x.splitA ? "在兩種預估之間" : marginText(x.m)}</span></div>
     <div class="barrow"><div class="bar" role="img" aria-label="你的分數是需要分數的 ${pct}%"><i class="${x.st}" style="width:${pct}%"></i></div><span class="pc">${pct}%</span></div>
-    <div class="cd-cap"><span>你 ${x.you} 分・116 預估需要 ${c.v11 != null && c.v11 !== c.need ? `${Math.min(c.need, c.v11)}～${Math.max(c.need, c.v11)}（兩種算法不同）` : c.need} 分</span><span>可能範圍 ${range} 分</span></div>${c.full != null ? `<div class="cd-hist"><span class="alert-t">報名人數提醒：</span>${esc(c.fullBad)} 年這關疑似報名不足，所有報名者都通過，門檻只是最後一名的分數，所以拉低了預估。116 年若報名<b class="alert-t">足額</b>，門檻約 <b class="alert-t">${c.full} 分</b>（只看足額年份：${esc(c.fullY.replace(/:/g, " 年 "))} 分），你${x.you >= c.full ? (x.you === c.full ? "剛好達到" : `多 ${x.you - c.full} 分`) : `還差 ${c.full - x.you} 分`}；若又報名<b class="alert-t">不足</b>，所有人都可能通過。報名人數要等報名後才知道，判斷和機率仍以預估 ${c.need} 分為準。</div>` : ""}${c.nbx ? `<div class="cd-hist"><span class="alert-t">報名人數提醒：</span>${c.nbx[0] === "max" ? `${esc(c.nbx[1])} 年這關疑似報名不足、所有報名者都通過，拉低了預估。近年門檻：${esc(c.nbx[4])} 分，最高是 ${c.nbx[2]} 年 <b class="alert-t">${c.nbx[3]} 分</b>；116 年若報名<b class="alert-t">足額</b>，門檻可能接近這個分數（你${x.you >= c.nbx[3] ? (x.you === c.nbx[3] ? "剛好達到" : `多 ${x.you - c.nbx[3]} 分`) : `還差 ${c.nbx[3] - x.you} 分`}）；若又報名<b class="alert-t">不足</b>，所有人都可能通過。` : c.nbx[0] === "none" ? `近年第一關（${esc(c.nbx[1])} 年）都疑似報名不足、所有報名者都通過，沒有報名足額的年份可以參考。116 年若報名人數增加，門檻可能明顯高於預估 ${c.need} 分。` : `${c.nbx[0]} 年第一關（${esc(c.nbx[1])} ${c.nbx[2]} 分）疑似報名不足，所有報名者都通過，門檻只是最後一名的分數；報名<b class="alert-t">足額</b>的 ${c.nbx[3]} 年是 ${esc(c.nbx[4])} ${c.nbx[5]} 分。116 年第一關改成${esc(c.nbx[6])}，不能直接換算${c.nbx[7] != null ? `，用 ${c.nbx[3]} 年平均每科粗估，若足額約 <b class="alert-t">${c.nbx[7]} 分</b>（你${x.you >= c.nbx[7] ? (x.you === c.nbx[7] ? "剛好達到" : `多 ${x.you - c.nbx[7]} 分`) : `還差 ${c.nbx[7] - x.you} 分`}，僅供參考）` : ""}；若又報名<b class="alert-t">不足</b>，所有人都可能通過。`}判斷和機率仍以預估 ${c.need} 分為準。</div>` : ""}${histLine(c, x.you)}
+    <div class="cd-cap"><span>你 ${x.you} 分・116 預估 ${need} 分${range}</span></div>${ns ? `<div class="cd-alert">${ns}</div>` : ""}
   </div>`;
+}
+function gateNotes(x){                      /* 每一關的完整說明（收在詳細說明裡） */
+  const c = x.c;
+  const body = `${x.split ? `<div class="cd-hist">兩種算法對 116 門檻的預估不同（${Math.min(c.need, c.v11)} 和 ${Math.max(c.need, c.v11)}），你剛好落在中間：往年類似情況約一半通過，依兩種算法平均的通過機會分類。</div>` : x.splitA ? `<div class="cd-hist">116 預估 ${effNeed(c)}，另一種算法估 ${c.aV}，你落在中間：依兩種算法平均的通過機會分類。</div>` : ""}${c.full != null ? `<div class="cd-hist"><span class="alert-t">報名人數提醒：</span>${esc(c.fullBad)} 年這關疑似報名不足，所有報名者都通過，門檻只是最後一名的分數，所以拉低了預估。116 年若報名<b class="alert-t">足額</b>，門檻約 <b class="alert-t">${c.full} 分</b>（只看足額年份：${esc(c.fullY.replace(/:/g, " 年 "))} 分），你${x.you >= c.full ? (x.you === c.full ? "剛好達到" : `多 ${x.you - c.full} 分`) : `還差 ${c.full - x.you} 分`}；若又報名<b class="alert-t">不足</b>，所有人都可能通過。報名人數要等報名後才知道，判斷和機率仍以預估 ${c.need} 分為準。</div>` : ""}${c.nbx ? `<div class="cd-hist"><span class="alert-t">報名人數提醒：</span>${c.nbx[0] === "max" ? `${esc(c.nbx[1])} 年這關疑似報名不足、所有報名者都通過，拉低了預估。近年門檻：${esc(c.nbx[4])} 分，最高是 ${c.nbx[2]} 年 <b class="alert-t">${c.nbx[3]} 分</b>；116 年若報名<b class="alert-t">足額</b>，門檻可能接近這個分數（你${x.you >= c.nbx[3] ? (x.you === c.nbx[3] ? "剛好達到" : `多 ${x.you - c.nbx[3]} 分`) : `還差 ${c.nbx[3] - x.you} 分`}）；若又報名<b class="alert-t">不足</b>，所有人都可能通過。` : c.nbx[0] === "none" ? `近年第一關（${esc(c.nbx[1])} 年）都疑似報名不足、所有報名者都通過，沒有報名足額的年份可以參考。116 年若報名人數增加，門檻可能明顯高於預估 ${c.need} 分。` : `${c.nbx[0]} 年第一關（${esc(c.nbx[1])} ${c.nbx[2]} 分）疑似報名不足，所有報名者都通過，門檻只是最後一名的分數；報名<b class="alert-t">足額</b>的 ${c.nbx[3]} 年是 ${esc(c.nbx[4])} ${c.nbx[5]} 分。116 年第一關改成${esc(c.nbx[6])}，不能直接換算${c.nbx[7] != null ? `，用 ${c.nbx[3]} 年平均每科粗估，若足額約 <b class="alert-t">${c.nbx[7]} 分</b>（你${x.you >= c.nbx[7] ? (x.you === c.nbx[7] ? "剛好達到" : `多 ${x.you - c.nbx[7]} 分`) : `還差 ${c.nbx[7] - x.you} 分`}，僅供參考）` : ""}；若又報名<b class="alert-t">不足</b>，所有人都可能通過。`}判斷和機率仍以預估 ${c.need} 分為準。</div>` : ""}${histLine(c, x.you)}`;
+  return body.trim() ? `<div class="mh">${esc(label(c))}</div>${body}` : "";
 }
 /* 歷年門檻換算：把往年單科門檻換到「今年」全國分布的同一位置（116 統測公布前以 115 年為準）。
    全國分布移動 ≥0.75 級分才換算（112～115 回測：分布大變的年份明顯變準，小變的年份幾乎不變）；多科合計的關卡沒有官方合計分布，不換算。 */
@@ -574,7 +614,7 @@ function headHTML(e){
 }
 function plainCardHTML(e, text){
   const r = e.r;
-  return `<article class="card ${e.cat}">${headHTML(e)}${subjLine(r)}<div class="summary">${text}</div>${quotaChip(r) || underChip(r) ? `<div class="chips">${quotaChip(r)}${underChip(r)}${r.isNew ? `<span class="chip warn">116 新列入，採計科目與倍率請看官方簡章</span>` : ""}</div>` : ""}</article>`;
+  return `<article class="card ${e.cat}">${headHTML(e)}<div class="summary">${text}</div>${basicHTML(r)}${quotaChip(r) || underChip(r) ? `<div class="chips">${quotaChip(r)}${underChip(r)}${r.isNew ? `<span class="chip warn">116 新列入，採計科目與倍率請看官方簡章</span>` : ""}</div>` : ""}</article>`;
 }
 function changeHTML(r){
   if (r.st !== "drop" && r.st !== "add") return "";
@@ -678,36 +718,26 @@ function cardHTML(e){
       ? `<div class="plan ${e.cat}">最少再補 <b>${e.plan.t}</b> 級分，就全部達到 116 預估。例如：${planText(e.plan)}。${rng}${dup}</div>`
       : `<div class="plan ${e.cat}">要全部達到 116 預估，至少要再補 9 級分以上。</div>`;
   }
-  const chips = [];
+  const chips = [], vis = [];   /* 檢驗版46：chips＝收進詳細說明，vis＝卡片上直接顯示的重點 */
   if (r.peer) { const pc = r.c.filter(c => c.m === "p");
     if (!pc.length) chips.push(`<span class="chip warn">116 篩選順序和 115 年不同：暫用這個系自己各科的預估當參考，前面關卡篩掉的人不同，結果可能有落差</span>`); else
     chips.push(`<span class="chip warn" title="同群、116 同科同倍率、115 年排名相近的校系，115 年門檻的中位數；回測平均誤差約 1.3 級分">${pc.map(c => `「${c.s.map(i => SUBJ[i]).join("＋")}」參考 ${c.np} 個同類校系（如${esc(c.pn[0])}）`).join("；")}：不是這個系自己的歷年門檻，範圍放寬到上下 2 級分</span>`); }
-  if (r.st === "same") chips.push(`<span class="chip ok">116 科目和 115 年相同</span>`);
-  else chips.push(`<span class="chip warn">116 改科目</span>`);
-  if (r.cr === "B") chips.push(`<span class="chip ok">近三年資料齊全</span>`);
-  else if (r.cr === "C") chips.push(`<span class="chip">歷年資料較少，估得較粗</span>`);
-  else if (r.cr === "D" && r.st === "same") chips.push(`<span class="chip warn">資料較少，請以 116 簡章為準</span>`);
-  if (e.years) chips.push(...yearChips(e));
-  else if (r.src !== "hist") chips.push(`<span class="chip">沒有歷年資料</span>`);
-  if (r.tier) chips.push(`<span class="chip">篩選嚴格度：${r.tier}</span>`);
-  if (r.st === "same" && r.stab) chips.push(`<span class="chip ${r.stab === "變動大" ? "warn" : ""}">歷年門檻：${r.stab}</span>`);
-  if (r.low) chips.push(`<span class="chip warn">報名人數${r.low === "低" ? "少" : "偏少"}，門檻起伏可能大</span>`);
   { const pa = r.c.filter(c => c.prAdj); if (pa.length) chips.push(`<span class="chip warn" title="依 114、115 年門檻在 116 年全國級分分布的對應位置換算，只調整一半">116 年${pa.map(c => c.s.map(i => SUBJ[i]).join("＋") + (c.prAdj > 0 ? "整體考得比較高，門檻提高 " : "整體考得比較低，門檻降低 ") + Math.abs(c.prAdj) + " 級分").join("；")}</span>`); }
-  { const rc = riskChip(r); if (rc) chips.push(rc); const sc_ = strengthChip(r); if (sc_) chips.push(sc_); }
+  { const rc = riskChip(r); if (rc) { chips.push(rc); if (rc.includes("chip hi")) vis.push(`<span class="chip hi">門檻變動風險高：第一關人數年年不同，建議多留分數空間</span>`); } const sc_ = strengthChip(r); if (sc_) chips.push(sc_); }
   if (r.tie && r.tie.length) {
     const lastM = e.res.length ? e.res[e.res.length - 1].m : null;
     const ts_ = r.tsrc, srcTx = ts_ ? `來源：${ts_.type}${ts_.date ? "，" + esc(ts_.date) : ""}${ts_.formal ? "" : "，尚未用簡章核實"}` : "";
-    chips.push(`<span class="chip${ts_ && !ts_.formal ? " warn" : ""}">同級分超額比序科目：${names(r.tie)}${r.off && r.off.cap ? `（滿分 ${r.off.cap}，你 ${r.tie.reduce((a, i) => a + scores[i], 0)}）` : ""}${r.imp && !r.off ? "（老師匯入）" : ""}${srcTx ? "｜" + srcTx : ""}</span>`);
-    if (lastM === 0 && tieTop(r)) chips.push(`<span class="chip">最後一關剛好等於預估門檻，但你同分比序的科目全部滿級分，同分時沒有人能排在你前面</span>`);
+    void srcTx;
+    if (lastM === 0 && tieTop(r)) vis.push(`<span class="chip">最後一關剛好等於預估門檻，但你同分比序的科目全部滿級分，同分時沒有人能排在你前面</span>`);
     else if (lastM === 0) {
       const ts = r.tie.reduce((a,i) => a + scores[i], 0);
-      chips.push(`<span class="chip warn">最後一關剛好達到：如果同分的人太多，會改比 ${names(r.tie)}，你的合計 ${ts}${r.off && r.off.cap ? `／滿分 ${r.off.cap}` : ""}。${r.cutoff != null ? `116 年公告切點 ${r.cutoff}，你${ts >= r.cutoff ? "達到" : "未達"}。` : "網站不用往年超額分數預測，結果要看當年同分人數。"}</span>`);
+      vis.push(`<span class="chip warn">最後一關剛好達到：如果同分的人太多，會改比 ${names(r.tie)}，你的合計 ${ts}${r.off && r.off.cap ? `／滿分 ${r.off.cap}` : ""}。${r.cutoff != null ? `116 年公告切點 ${r.cutoff}，你${ts >= r.cutoff ? "達到" : "未達"}。` : "網站不用往年超額分數預測，結果要看當年同分人數。"}</span>`);
     }
   }
-  if (r.sw) chips.push(`<span class="chip warn">近年各關門檻一起上升，今年可能回落，建議多留保底</span>`);
-  { const qc = quotaChip(r); if (qc) chips.push(qc); }
-  { const uc = underChip(r); if (uc) chips.push(uc); }
-  { const nc = nbChip(r); if (nc) chips.push(nc); }
+  if (r.sw) vis.push(`<span class="chip warn">近年各關門檻一起上升，今年可能回落，建議多留保底</span>`);
+  { const qc = quotaChip(r); if (qc && /：|放寬/.test(qc)) chips.push(qc); }
+  { const uc = underChip(r); if (uc) { chips.push(uc); vis.push(`<span class="chip warn">${r.under.join("、")} 年報名沒額滿，那年門檻偏低，不代表真正的競爭程度</span>`); } }
+  { const nc = nbChip(r); if (nc) { chips.push(nc); if (!r.c.some(c => c.full != null || c.nbx)) vis.push(`<span class="chip alert">第一關曾疑似報名不足，門檻可能失真（詳細說明看下面）</span>`); } }
   if (r.anom) r.c.filter(c => c.anom != null).forEach(c => chips.push(`<span class="chip warn" title="115 年這一關比同等級校系的應有水準，每科低 ${-c.anom} 級分">「${c.s.map(i => SUBJ[i]).join("＋")}」115 年門檻只有 ${c.anomT}，明顯比同等級校系低：這種關卡隔年常大起大落，範圍上下各放寬 2 級分</span>`));
   r.c.filter(c => c.drop).forEach(c => chips.push(`<span class="chip" title="依 114 年資料找出的條件，115 年驗證：有這些條件的關，門檻比預估低 3 級分以上的約 17%，沒有的約 6%。只影響錄取機會，不影響穩穩達標線">「${c.s.map(i => SUBJ[i]).join("＋")}」有門檻大跌的條件（${c.drop}），實際可能比預估低，機會已算進去</span>`));
   r.c.filter(c => c.rank21 && c.need !== c.need75).forEach(c => chips.push(`<span class="chip warn" title="21 群高風險關卡：參考跨校排名相近校系的變化修正（114、115 年回測 21 群較準）">「${c.s.map(i => SUBJ[i]).join("＋")}」去年起伏大或人數變動大，116 預估參考排名相近校系修正為 ${c.need}（只看 113～115 年加權是 ${c.need75}）</span>`));
@@ -715,17 +745,25 @@ function cardHTML(e){
   r.c.filter(c => c.aV != null).forEach(c => chips.push(`<span class="chip warn" title="去年門檻跳動大、或名額×倍率變動大的關卡，修正模型的估計">「${c.s.map(i => SUBJ[i]).join("＋")}」這關容易大起大落，另一種算法估 116 約 ${c.aV}${c.aV > c.need ? "（偏高）" : "（偏低）"}，範圍已包含它；「約幾成」是把各種估法算出的機會平均</span>`));
   if (r.fill) { const hw = new Set(r.c.filter(c => c.m === "f").map(c => c.how)), src = r.fill.src ? r.fill.src.replace(/^國立/, "") + (String(r.fill.srcg).padStart(2, "0") !== r.g ? `（${String(r.fill.srcg).padStart(2, "0")} 群）` : "") : "";
     chips.push(`<span class="chip warn" title="114、115 年關卡改變校系回測：本系科目都考過每科誤差約 0.9；有科目沒考過約 2；用同校其他系約 1.4">標「補估」的關卡沒有完全相同的歷年門檻，${hw.has("own") ? `用${src || "本系"}113～115 年各科的門檻水準重組成 116 的關卡` : ""}${hw.has("own_avg") ? `${hw.has("own") ? "；" : ""}本系沒考過的科目，用本系各科平均水準估，範圍往下多放寬` : ""}${hw.has("school") ? `${hw.has("own") || hw.has("own_avg") ? "；" : ""}本系沒有這科的歷年資料，用同校同群其他系的各科水準估` : ""}${hw.has("own_avg2") || hw.has("own_avg3") ? "；部分關卡取兩種補估方法的平均（回測較準）" : ""}${hw.has("squeeze") ? "本系和同校都沒有足夠資料，用 10 年排名夾在同校資訊管理科與行銷與流通管理科之間的公私立校系（第 278～450 名）各科門檻水準估；專一＋專二合計關在低分段夾擠法回測偏高約 1 級分，改採同校法方向下修為 8（回測每科誤差約 1～1.5）" : ""}${hw.has("sib") ? "本系沒有資料，用同校一般組的門檻每科減 1 級分估（資安人才組平均比一般組低約 1 級分，但差距可能很大），範圍上下各放寬 3 級分" : ""}。所以不列為「穩穩達標」</span>`); }
-  if (r.isNew) chips.push(`<span class="chip warn">116 新列入，採計科目與倍率請看官方簡章</span>`);
+  if (r.isNew) vis.push(`<span class="chip warn">116 新列入，採計科目與倍率請看官方簡章</span>`);
   const prSub = needs(r);
   if (prSub.length) {
     const avg = Math.round(prSub.reduce((a,i) => a + effPR(i), 0) / prSub.length);
     chips.push(`<span class="chip">你的參採科目 PR 平均 ${avg}（純參考）</span>`);
   }
-  return `<article class="card ${e.cat}">${headHTML(e)}${subjLine(r)}
-    <div class="summary">${sum}</div>${plan}${changeHTML(r)}
+  const yl = e.years ? `<div class="yl">往年會不會過：${["113","114","115"].map((y, i) => `<span class="${e.years[i] === 1 ? "y1" : e.years[i] === 0 ? "y0" : "y5"}">${y} 年${e.years[i] === 1 ? "會過" : e.years[i] === 0 ? "不會過" : "說不準"}</span>`).join("・")}</div>` : "";
+  const facts = [r.st === "same" ? "科目和 115 年相同" : "116 改科目", r.cr === "B" ? "近三年資料齊全" : r.cr === "C" ? "歷年資料較少" : r.cr === "D" ? "資料很少" : r.src !== "hist" ? "沒有歷年資料" : "", r.st === "same" && r.stab ? `門檻${r.stab}` : "", r.tier ? `篩選${r.tier}` : "", r.low ? `報名人數${r.low === "低" ? "少" : "偏少"}` : ""].filter(Boolean);
+  const notes = e.res.map(gateNotes).join("");
+  const nMore = chips.length + e.res.filter(x => gateNotes(x)).length;
+  return `<article class="card ${e.cat}">${headHTML(e)}
+    <div class="summary">${sum}</div>${plan}
     <div class="conds">${e.res.map(condHTML).join("")}</div>
-    <div class="chips">${chips.join("")}</div>
-    ${oldHTML(r)}
+    ${yl}<div class="yl">${facts.join("・")}</div>
+    ${vis.length ? `<div class="chips">${vis.join("")}</div>` : ""}
+    ${basicHTML(r)}
+    <details class="more"><summary>詳細說明與歷年門檻${nMore ? `（${nMore} 項）` : ""}</summary>
+      ${changeHTML(r)}${multNote(r)}${notes}${chips.length ? `<div class="mh">其他提醒</div><div class="mlist">${chips.join("")}</div>` : ""}${oldHTML(r)}
+    </details>
   </article>`;
 }
 
