@@ -533,7 +533,8 @@ tr.cmp td{padding-top:0;background:var(--warn)}
     $('thumbs').innerHTML = photos.map(p => {
       const src = p.thumb || p.url || p.thumbUrl || '';
       const badge = p.dup ? '<span class="th-badge dup">重複已略過</span>'
-        : p.done ? '<span class="th-badge done">已判讀</span>'
+        : p.done ? '<span class="th-badge done">AI 已判讀</span>'
+        : p.manual ? '<span class="th-badge">手動輸入中</span>'
         : p.restored ? '<span class="th-badge">需重選原圖</span>'
         : '<span class="th-badge">待判讀</span>';
       return `<div class="th${p.dup ? ' dup' : ''}" data-id="${p.id}">
@@ -552,7 +553,8 @@ tr.cmp td{padding-top:0;background:var(--warn)}
         </div>
       </div>`;
     }).join('');
-    $('run').disabled = !photos.some(p => !p.dup && !p.done && !p.restored) || busy || !hasKey();
+    $('run').disabled = !aiTodo().length || busy;
+    $('run').textContent = hasKey() ? '開始 AI 判讀' : '開始 AI 判讀（需先填金鑰）';
     $('manualAll').disabled = !photos.some(p => !p.dup && !sheets.some(s => s.pid === p.id)) || busy;
   }
 
@@ -737,11 +739,14 @@ ${roster.length ? `7. 名冊如下，match 只能填其中一個完全相同的�
   });
 
   // 手動輸入：不用 AI，看照片自己打姓名與功德數
+  // 還沒判讀的照片，以及按了「手動輸入」但還沒填任何資料的照片，都可以交給 AI
+  const manualEmpty = p => { const s = sheets.find(x => x.pid === p.id); return !s || s.rows.every(r => !r.target && !r.use); };
+  const aiTodo = () => photos.filter(p => !p.dup && !p.done && !p.restored && (!p.manual || manualEmpty(p)));
   function manualSheet(p) {
     if (sheets.some(s => s.pid === p.id)) return;
     sheets.push({ pid: p.id, photo: p.name, title: '（手動輸入）', kind: '', month: $('month').value || '', notes: '', manual: true,
       rows: [{ id: nid++, read: '', aiMatch: '', target: '', cells: [], cellSum: 0, written: null, use: 0, note: '', manual: true, on: true, userSet: true, checked: false, pin: true, box: null, mconf: 1 }] });
-    p.done = true;
+    p.manual = true;
   }
   $('manualAll').addEventListener('click', () => {
     photos.filter(p => !p.dup && !sheets.some(s => s.pid === p.id)).forEach(manualSheet);
@@ -750,7 +755,8 @@ ${roster.length ? `7. 名冊如下，match 只能填其中一個完全相同的�
   });
 
   $('run').addEventListener('click', () => {
-    const todo = photos.filter(p => !p.dup && !p.done && !p.restored);
+    const todo = aiTodo();
+    if (todo.length < photos.filter(p => !p.dup && !p.done && !p.restored).length) $('msg').textContent = '已經手動填了資料的照片不會被 AI 覆蓋；要改用 AI，請先在核對區刪掉那幾列。';
     if (todo.length) runBatch(todo);
   });
 
@@ -784,7 +790,7 @@ ${roster.length ? `7. 名冊如下，match 只能填其中一個完全相同的�
         keepWork(p);
         sheets = sheets.filter(s => s.pid !== p.id);
         sheets.push(toSheet(p, r || {}));
-        p.done = true;
+        p.done = true; p.manual = false;
       } catch (e) {
         hadErr = true;
         if (e?.code === 'rate_limited') {
@@ -1300,7 +1306,7 @@ ${roster.length ? `7. 名冊如下，match 只能填其中一個完全相同的�
   function snapshot() {
     return {
       v: 1, name: xfile?.name || '', sheet: +$('sheet').value || 0, month: $('month').value, mode: $('mode').value, nid,
-      photos: photos.map(p => ({ id: p.id, name: p.name, hash: p.hash, dup: p.dup, done: p.done, ar: p.ar || 0, hasWork: !!p.saved })),
+      photos: photos.map(p => ({ id: p.id, name: p.name, hash: p.hash, dup: p.dup, done: p.done, manual: !!p.manual, ar: p.ar || 0, hasWork: !!p.saved })),
       sheets: sheets.map(s => ({ ...s, rows: s.rows.map(({ pin, showCmp, ...r }) => r) }))
     };
   }
