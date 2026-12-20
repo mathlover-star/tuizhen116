@@ -125,6 +125,14 @@ td input[type=checkbox]{width:20px;height:20px;accent-color:var(--band)}
 .chg{color:var(--red);font-weight:700}
 
 /* Lightbox Dialog */
+dialog#fixer{padding:0;border:1px solid var(--line);border-radius:14px;background:var(--paper);color:var(--ink);width:min(96vw,1080px);max-height:94vh;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+dialog#fixer::backdrop{background:rgba(0,0,0,.72)}
+.fx-wrap{padding:12px;text-align:center;background:var(--bg);overflow:auto;max-height:calc(94vh - 130px)}
+.fx-stage{position:relative;display:inline-block;touch-action:none;user-select:none;-webkit-user-select:none;line-height:0}
+.fx-stage img{display:block;max-width:100%;max-height:calc(94vh - 160px);pointer-events:none}
+.fx-stage svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.fx-h{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:3px solid #e5372b;background:rgba(255,255,255,.55);touch-action:none;cursor:grab;display:grid;place-items:center;font:700 13px/1 system-ui;color:#e5372b}
+.fx-h:active{cursor:grabbing}
 dialog#viewer{padding:0;border:1px solid var(--line);border-radius:14px;background:var(--paper);color:var(--ink);width:min(96vw,1080px);max-height:92vh;box-shadow:0 20px 60px rgba(0,0,0,.45)}
 dialog#viewer::backdrop{background:rgba(0,0,0,.72)}
 .v-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line)}
@@ -230,7 +238,7 @@ tr.cmp td{padding-top:0;background:var(--warn)}
     <div class="prog-wrap" id="progWrap" hidden>
       <div class="prog-bar"><div id="progFill"></div></div>
     </div>
-    <p class="hint">一張照片拍一張表，拍正、拍清楚整張表格（含標題與合計欄）；也可直接拖放多張照片到此區。重複照片會自動略過，點擊縮圖可放大檢視。</p>
+    <p class="hint">一張照片拍一張表，拍正、拍清楚整張表格（含標題與合計欄）；照片歪斜時先按「拉正」，判讀會準很多；也可直接拖放多張照片到此區。重複照片會自動略過，點擊縮圖可放大檢視。</p>
     <div class="thumbs" id="thumbs"></div>
   </section>
 
@@ -255,6 +263,21 @@ tr.cmp td{padding-top:0;background:var(--warn)}
     <p class="hint">匯出檔會寫入每人該月的真言與聖誥、為待確認儲存格加上附註、為名冊外的人新增一列並複製格式與公式，另附「N月照片明細」工作表。原始檔案不會被修改。</p>
   </section>
 </main>
+
+<dialog id="fixer" aria-label="拉正表格">
+  <div class="v-head">
+    <strong>拉正表格：把 4 個紅點拖到表格外框的 4 個角</strong>
+    <div class="row">
+      <button type="button" class="sm" id="fxReset">重設</button>
+      <button type="button" class="sm" id="fxOrig" hidden>用原圖</button>
+      <button type="button" class="sm" id="fxCancel">取消</button>
+      <button type="button" class="sm pri" id="fxApply">套用</button>
+    </div>
+  </div>
+  <div class="fx-wrap"><div class="fx-stage" id="fxStage"><img id="fxImg" alt="要拉正的照片"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><polygon id="fxPoly" points="" fill="rgba(229,55,43,.10)" stroke="#e5372b" stroke-width=".5" vector-effect="non-scaling-stroke"></polygon></svg>
+    <div class="fx-h" data-i="0">1</div><div class="fx-h" data-i="1">2</div><div class="fx-h" data-i="2">3</div><div class="fx-h" data-i="3">4</div></div></div>
+  <p class="hint" style="padding:0 14px 12px">順序：1 左上、2 右上、3 右下、4 左下。要包含最上面的標題列和最右邊的合計欄，對準表格最外圈的框線。套用後會自動重新判讀。</p>
+</dialog>
 
 <dialog id="viewer" aria-label="檢視照片">
   <div class="v-head">
@@ -501,6 +524,7 @@ tr.cmp td{padding-top:0;background:var(--warn)}
     if (p.url?.startsWith('blob:')) URL.revokeObjectURL(p.url);
     if (p.thumb?.startsWith('blob:')) URL.revokeObjectURL(p.thumb);
     if (p.work?.startsWith('blob:')) URL.revokeObjectURL(p.work);
+    if (p.orig?.startsWith('blob:')) URL.revokeObjectURL(p.orig);
   }
   async function addPhotos(files) {
     let added = false;
@@ -545,7 +569,7 @@ tr.cmp td{padding-top:0;background:var(--warn)}
         <div class="th-body">
           <div class="th-name">${esc(p.name)}</div>
           <div class="th-acts">
-            ${p.restored ? '' : '<button type="button" class="sm" data-a="rot" title="旋轉 90°" aria-label="旋轉">↻</button>'}
+            ${p.restored ? '' : '<button type="button" class="sm" data-a="rot" title="旋轉 90°" aria-label="旋轉">↻</button><button type="button" class="sm" data-a="fix" title="照片歪斜時，把表格拉正">拉正</button>'}
             ${(!p.restored && !p.dup && p.done && hasKey()) ? `<button type="button" class="sm" data-a="rerun" ${busy ? 'disabled' : ''}>重讀</button>` : ''}
             ${(!p.dup && !sheets.some(s => s.pid === p.id)) ? '<button type="button" class="sm" data-a="manual">手動輸入</button>' : ''}
             <button type="button" class="sm danger" data-a="del" ${busy ? 'disabled' : ''}>移除</button>
@@ -569,6 +593,7 @@ tr.cmp td{padding-top:0;background:var(--warn)}
     if (act === 'view') { openViewer(p); return; }
     if (busy) return;
 
+    if (act === 'fix') { openFixer(p); return; }
     if (act === 'rot') {
       p.rot = (p.rot + 90) % 360;
       p.done = false;
@@ -601,6 +626,109 @@ tr.cmp td{padding-top:0;background:var(--warn)}
       save();
     }
   });
+
+  /* ---------- 拉正（四角透視校正） ---------- */
+  const fx = { p: null, src: null, pts: null };
+  const FX0 = [[.06, .08], [.94, .08], [.94, .92], [.06, .92]];
+  function loadImg(url) { return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('讀不到照片')); im.src = url; }); }
+  async function openFixer(p) {
+    const im = await loadImg(p.url).catch(() => null);
+    if (!im) return;
+    const q = p.rot % 180, iw = im.naturalWidth, ih = im.naturalHeight, sw = q ? ih : iw, sh = q ? iw : ih, s = Math.min(1, 2600 / Math.max(sw, sh));
+    const c = document.createElement('canvas'); c.width = Math.round(sw * s); c.height = Math.round(sh * s);
+    const x = c.getContext('2d'); x.translate(c.width / 2, c.height / 2); x.rotate(p.rot * Math.PI / 180); x.drawImage(im, -iw * s / 2, -ih * s / 2, iw * s, ih * s);
+    fx.p = p; fx.src = c; fx.pts = (p.corners && !p.fixed ? p.corners : FX0).map(a => a.slice());
+    $('fxImg').src = c.toDataURL('image/jpeg', .85);
+    $('fxOrig').hidden = !p.orig;
+    drawFx(); $('fixer').showModal();
+  }
+  function drawFx() {
+    document.querySelectorAll('#fxStage .fx-h').forEach(h => { const [x, y] = fx.pts[+h.dataset.i]; h.style.left = `${x * 100}%`; h.style.top = `${y * 100}%`; });
+    $('fxPoly').setAttribute('points', fx.pts.map(([x, y]) => `${x * 100},${y * 100}`).join(' '));
+  }
+  document.querySelectorAll('#fxStage .fx-h').forEach(h => {
+    h.addEventListener('pointerdown', e => { h.setPointerCapture(e.pointerId); h.dataset.drag = 1; });
+    h.addEventListener('pointermove', e => {
+      if (!h.dataset.drag) return; const r = $('fxImg').getBoundingClientRect();
+      fx.pts[+h.dataset.i] = [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))]; drawFx();
+    });
+    const end = () => { delete h.dataset.drag; }; h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
+  });
+  $('fxReset').addEventListener('click', () => { fx.pts = FX0.map(a => a.slice()); drawFx(); });
+  $('fxCancel').addEventListener('click', () => $('fixer').close());
+  $('fxOrig').addEventListener('click', () => {
+    const p = fx.p; if (!p?.orig) return;
+    if (p.url !== p.orig && p.url?.startsWith('blob:')) URL.revokeObjectURL(p.url);
+    p.url = p.orig; p.orig = ''; p.fixed = false; p.rot = p.origRot || 0; afterFix(p); $('fixer').close();
+  });
+  // 解 8 元一次方程組，求把輸出長方形對到照片四邊形的透視矩陣
+  function homography(src, dst) {
+    const A = [], b = [];
+    for (let i = 0; i < 4; i++) {
+      const [x, y] = src[i], [u, v] = dst[i];
+      A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u);
+      A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v);
+    }
+    for (let c = 0; c < 8; c++) {
+      let m = c; for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[m][c])) m = r;
+      [A[c], A[m]] = [A[m], A[c]]; [b[c], b[m]] = [b[m], b[c]];
+      for (let r = 0; r < 8; r++) { if (r === c) continue; const f = A[r][c] / A[c][c]; for (let k = c; k < 8; k++) A[r][k] -= f * A[c][k]; b[r] -= f * b[c]; }
+    }
+    return b.map((v, i) => v / A[i][i]);
+  }
+  $('fxApply').addEventListener('click', async () => {
+    const p = fx.p, c = fx.src, W = c.width, H = c.height, q = fx.pts.map(([x, y]) => [x * W, y * H]);
+    const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    let ow = Math.max(d(q[0], q[1]), d(q[3], q[2])), oh = Math.max(d(q[0], q[3]), d(q[1], q[2]));
+    const k = Math.min(1, 2400 / Math.max(ow, oh)); ow = Math.max(50, Math.round(ow * k)); oh = Math.max(50, Math.round(oh * k));
+    const h = homography([[0, 0], [ow, 0], [ow, oh], [0, oh]], q);
+    const sd = c.getContext('2d').getImageData(0, 0, W, H).data, out = document.createElement('canvas'); out.width = ow; out.height = oh;
+    const ox = out.getContext('2d'), od = ox.createImageData(ow, oh), o = od.data;
+    for (let v = 0; v < oh; v++) for (let u = 0; u < ow; u++) {
+      const z = h[6] * u + h[7] * v + 1, sx = (h[0] * u + h[1] * v + h[2]) / z, sy = (h[3] * u + h[4] * v + h[5]) / z;
+      const x0 = Math.floor(sx), y0 = Math.floor(sy), fx1 = sx - x0, fy1 = sy - y0, j = (v * ow + u) * 4;
+      if (x0 < 0 || y0 < 0 || x0 >= W - 1 || y0 >= H - 1) { o[j] = o[j + 1] = o[j + 2] = 255; o[j + 3] = 255; continue; }
+      const i00 = (y0 * W + x0) * 4, i10 = i00 + 4, i01 = i00 + W * 4, i11 = i01 + 4;
+      for (let t = 0; t < 3; t++) o[j + t] = (sd[i00 + t] * (1 - fx1) + sd[i10 + t] * fx1) * (1 - fy1) + (sd[i01 + t] * (1 - fx1) + sd[i11 + t] * fx1) * fy1;
+      o[j + 3] = 255;
+    }
+    ox.putImageData(od, 0, 0);
+    const bl = await new Promise(r => out.toBlob(r, 'image/jpeg', .92)); if (!bl) return;
+    if (!p.orig) { p.orig = p.url; p.origRot = p.rot; } else if (p.url !== p.orig && p.url?.startsWith('blob:')) URL.revokeObjectURL(p.url);
+    p.corners = fx.pts.map(a => a.slice()); p.url = URL.createObjectURL(bl); p.rot = 0; p.fixed = true;
+    afterFix(p); $('fixer').close();
+    if (typeof hasKey !== 'function' || hasKey()) runBatch([p]);
+  });
+  function afterFix(p) {
+    if (p.thumb?.startsWith('blob:')) URL.revokeObjectURL(p.thumb);
+    p.thumb = ''; p.done = false;
+    if (p.work?.startsWith('blob:')) URL.revokeObjectURL(p.work);
+    p.work = ''; p.workUrl = '';
+    sheets = sheets.filter(s => s.pid !== p.id || (s.manual && s.rows.some(r => r.target || r.use)));
+    drawThumbs(); refresh(); save(); keepThumb(p);
+  }
+  // 找表格的橫線（拉正後每列都是水平的），用來把 AI 標的列位置對齊到真正的格線
+  async function rowLines(blob) {
+    const url = URL.createObjectURL(blob);
+    try {
+      const im = await loadImg(url), w = 900, h = Math.round(im.naturalHeight * 900 / im.naturalWidth);
+      const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.drawImage(im, 0, 0, w, h);
+      const d = x.getImageData(0, 0, w, h).data; let sum = 0; const g = new Float32Array(w * h);
+      for (let i = 0; i < w * h; i++) { g[i] = .299 * d[i * 4] + .587 * d[i * 4 + 1] + .114 * d[i * 4 + 2]; sum += g[i]; }
+      const thr = sum / (w * h) * .85, fr = [];
+      for (let y = 0; y < h; y++) { let n = 0; for (let xx = Math.round(w * .05); xx < w * .95; xx++) if (g[y * w + xx] < thr) n++; fr.push(n / (w * .9)); }
+      const lines = []; let y = 0;
+      while (y < h) { if (fr[y] < .45) { y++; continue; } let e = y; while (e < h && fr[e] >= .45) e++; lines.push((y + e - 1) / 2 / h); y = e; }
+      return lines;
+    } finally { URL.revokeObjectURL(url); }
+  }
+  function snapBox(box, lines) {
+    if (!box || !lines || lines.length < 3) return box;
+    const y0 = box[1] / 1000, y1 = box[3] / 1000, cy = (y0 + y1) / 2, hh = y1 - y0;
+    const up = lines.filter(l => l < cy).pop(), dn = lines.find(l => l > cy);
+    if (up == null || dn == null || dn - up < hh * .5 || dn - up > hh * 1.6) return box;
+    return [box[0], Math.round(up * 1000), box[2], Math.round(dn * 1000)];
+  }
 
   function prep(p, max = 2400) {
     return new Promise((res, rej) => {
@@ -782,6 +910,7 @@ ${roster.length ? `7. 名冊如下，match 只能填其中一個完全相同的�
       $('msg').textContent = `判讀中 ${doneCnt + 1}／${todo.length}：${p.name}（每張約 30 秒～1 分鐘）`;
       try {
         const blob = await prep(p);
+        p.lines = await rowLines(blob).catch(() => []);
         if (p.work?.startsWith('blob:')) URL.revokeObjectURL(p.work);
         p.work = URL.createObjectURL(blob); p.ar = blob.ar; p.workRot = p.rot;
         let r;
@@ -839,7 +968,7 @@ ${roster.length ? `7. 名冊如下，match 只能填其中一個完全相同的�
         const read = String(x.name || '').trim();
         const aiMatch = String(x.match || '').trim();
         const bx = Array.isArray(x.box) && x.box.length === 4 && x.box.every(v => isFinite(+v)) ? x.box.map(v => Math.max(0, Math.min(1000, +v))) : null;
-        const box = bx && bx[2] > bx[0] && bx[3] > bx[1] ? bx : null;
+        const box = snapBox(bx && bx[2] > bx[0] && bx[3] > bx[1] ? bx : null, p.lines);
         return {
           id: nid++, read, aiMatch, box, mconf: isFinite(+x.matchConf) ? +x.matchConf : 1,
           target: matchName(read, aiMatch),
