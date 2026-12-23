@@ -59,7 +59,7 @@ def replace_once(s, a, b, what):
     if s.count(a) != 1: die(f'網頁裡「{what}」應出現 1 次，實際 {s.count(a)} 次；網頁版本可能已改，請先調整更新程式')
     return s.replace(a, b)
 
-def patch(s, new, year='116', from_b2=()):
+def patch(s, new, year='116', from_b2=(), fill=False):
     m = re.search(r'const RANK = (\{.*?\});', s)
     if not m: die('找不到 RANK')
     R = json.loads(m.group(1))
@@ -90,6 +90,10 @@ def patch(s, new, year='116', from_b2=()):
     s, n = re.subn(r'下表把你輸入的級分當成「統測級分」.*?為準。', '下表依你輸入的統測級分，列出你在各年考生中的位置。', s)
     if n != 1: die('找不到位置表說明')
     s = s.replace('（113～115 年人數表）', '（113～116 年人數表）').replace('依 113、114、115 學年度統測', '依 113～116 學年度統測')
+    if fill:                                              # 沒有 115 年門檻的單科關卡，用目前預估門檻當起點
+        s = replace_once(s, 'if (c.prAdj != null || !c.y || c.y[2] == null) return;', 'if (c.prAdj != null) return; const Y = c.y && c.y[2] != null ? c.y : [null, c.need, c.need];', '補調整起點')
+        s = replace_once(s, 'gateShift("115", "116", c.s, c.y[2])', 'gateShift("115", "116", c.s, Y[2])', '補調整 115')
+        s = replace_once(s, 'c.y[1] != null && RANK["114"] ? .75 * a + .25 * gateShift("114", "116", c.s, c.y[1])', 'Y[1] != null && RANK["114"] ? .75 * a + .25 * gateShift("114", "116", c.s, Y[1])', '補調整 114')
     # 安全線和預估門檻一起移動，否則考題變簡單時，穩穩達標的線會落後
     s = replace_once(s, 'c.hi = cl(c.hi + d); c.prAdj = d; n++;', 'c.hi = cl(c.hi + d); if (c.safe != null) c.safe = cl(c.safe + d); c.prAdj = d; n++;', '門檻位移')
     return s
@@ -98,13 +102,14 @@ def main():
     p = argparse.ArgumentParser(); p.add_argument('--csv', required=True); p.add_argument('--b2', required=True)
     p.add_argument('--page', default=str(HERE.parent / 'index.html')); p.add_argument('--out', default=str(HERE / 'out' / 'index_116.html'))
     p.add_argument('--drill-year', help='演練：把這一年的資料當成 116 年')
+    p.add_argument('--fill', action='store_true', help='沒有 115 年門檻的單科關卡也調整（以目前預估門檻當起點）')
     a = p.parse_args(); year = a.drill_year or '116'
     if Path(a.out).resolve() == Path(a.page).resolve(): die('輸出檔不能和原網頁相同')
     head = b2.year(a.b2)
     if head != year: die(f'B2 是 {head} 學年度，不是 {year}')
     d = read_csv(a.csv, year); T = b2.tables(a.b2); new = build(d, T)
     fb = [k for k in ('p1', 'p2') if k not in d]
-    s = patch(Path(a.page).read_text(encoding='utf-8'), new, from_b2=fb)
+    s = patch(Path(a.page).read_text(encoding='utf-8'), new, from_b2=fb, fill=a.fill)
     Path(a.out).parent.mkdir(parents=True, exist_ok=True); Path(a.out).write_text(s, encoding='utf-8')
     if a.drill_year: print(f'※ 演練：以 {year} 年資料當成 116 年，輸出不可上線')
     print('✓ 核對通過（累計、總人數、級分界線、不超過全體人數、往年口徑一致）')
