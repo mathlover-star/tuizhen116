@@ -8,6 +8,7 @@ CSV 欄位：學年度,科目,級分,原始分數下限,人數,累積人數(由�
 """
 import argparse, csv, json, re, sys
 from pathlib import Path
+from statistics import NormalDist
 import b2
 HERE = Path(__file__).resolve().parent
 ZH = {'國文': 'guo', '英文': 'eng', '數學(B)': 'mB', '數學B': 'mB', '數學': 'mB', '專一': 'p1', '專業科目(一)': 'p1', '專二': 'p2', '專業科目(二)': 'p2'}
@@ -33,14 +34,35 @@ def read_csv(path, year):
         for g in range(15, -1, -1):
             acc += t[g][0]
             if acc != t[g][1]: die(f'{k} {g} 級分：人數加總 {acc} 不等於累積 {t[g][1]}')
-    if len({t[0][1] for t in d.values()}) != 1: die('各科總人數不同：' + str({k: t[0][1] for k, t in d.items()}))
     return d
 
-def build(d, T):
-    """CSV＋B2 → 五科「各級分以上百分比」，並和官方全體資料交叉核對。"""
-    pool = T['p2']['total'] + T['p2']['absent']; n = d['guo'][0][1]
-    if n != pool: die(f'CSV 總人數 {n} 不等於 B2 專二商業與管理群 到考＋缺考 {pool}，母體可能不是商管群')
+ND = NormalDist()
+def restore(cum, n, full, gap):
+    """把沒考的人補回：假設他們該科程度平均低 gap 個標準差、仍分散在各級分。回傳全體的各級分以上百分比。"""
+    out = [100.0]; lam = n / full
+    for c in cum[1:]:
+        a = c / n
+        m = 0 if a <= 0 else 1 if a >= 1 else ND.cdf(ND.inv_cdf(a) - gap)
+        out.append(round(100 * (lam * a + (1 - lam) * m), 2))
+    return out
+
+def build(d, T, pool=None, gap=.4):
+    """CSV＋B2 → 五科「各級分以上百分比」，並和官方全體資料交叉核對。
+
+    116 年自主選考：每科只有選考的人，母體和 115 年不同，直接比百分位會把門檻假性調高。
+      做法：依選考率把沒考的人補回（見 restore）。gap＝0.4 來自模擬（全考的 115 年分布，讓三到八成的人放棄 1～2 科，
+      從「只放棄最弱科」到「隨機放棄」）：平均假位移 0.199→0.118 級分，沒有 1 級分以上的錯誤。
+    """
+    tot = {k: t[0][1] for k, t in d.items()}; p2pool = T['p2']['total'] + T['p2']['absent']; opt = len(set(tot.values())) > 1 or pool is not None
+    if opt and not pool: die(f'各科總人數不同 {tot}，表示有人少考科目；請用 --pool 提供 116 年商管群總人數（含商管外語群）')
+    if opt and pool < max(tot.values()): die(f'--pool {pool} 少於某科人數 {tot}')
+    if not opt and tot['guo'] != p2pool: die(f"CSV 總人數 {tot['guo']} 不等於 B2 專二商業與管理群 到考＋缺考 {p2pool}；若是自主選考造成，請用 --pool 提供商管群總人數")
+    P115 = 14076; T115 = {'guo': 13530, 'eng': 13512, 'mB': 13464, 'p1': 15948, 'p2': 13404}   # 115 年全考時的總人數與到考人數
     out = {}
+    def both(k, cum):                                     # cum[g]＝g 級分以上人數
+        n = cum[1]; full = max(n, pool / P115 * T115[k]) if opt else n
+        out[k] = restore(cum, n, full, gap)
+        if opt: print(f'  {k} 選考率約 {100 * n / full:.0f}%')
     for k, t in d.items():
         up = b2.uppers(max(h for h, c in T[k]['n'].items() if c))
         for g in range(1, 16):
@@ -49,11 +71,12 @@ def build(d, T):
             if k != 'eng':
                 nat = sum(c for h, c in T[k]['n'].items() if h > up[g - 1])
                 if t[g][1] > nat: die(f'{k} {g} 級分以上 {t[g][1]} 人，多於官方全體 {nat} 人')
-        base = t[1][1]                                    # 0 級分含缺考，分母只用 1 級分以上
-        out[k] = [100.0] + [round(100 * t[g][1] / base, 2) for g in range(1, 16)]
+        both(k, [None] + [t[g][1] for g in range(1, 16)])   # 0 級分含缺考，不計入
     for k in ('p1', 'p2'):
-        if k not in out: out[k] = b2.rank(T[k])
-    return {k: out[k] for k in KEYS}
+        if k not in d:
+            if opt: both(k, [None] + [r * T[k]['total'] / 100 for r in b2.rank(T[k])[1:]])
+            else: out[k] = b2.rank(T[k])
+    return {k: out[k] for k in KEYS}, opt
 
 def replace_once(s, a, b, what):
     if s.count(a) != 1: die(f'網頁裡「{what}」應出現 1 次，實際 {s.count(a)} 次；網頁版本可能已改，請先調整更新程式')
@@ -102,14 +125,18 @@ def main():
     p = argparse.ArgumentParser(); p.add_argument('--csv', required=True); p.add_argument('--b2', required=True)
     p.add_argument('--page', default=str(HERE.parent / 'index.html')); p.add_argument('--out', default=str(HERE / 'out' / 'index_116.html'))
     p.add_argument('--drill-year', help='演練：把這一年的資料當成 116 年')
-    p.add_argument('--fill', action='store_true', help='沒有 115 年門檻的單科關卡也調整（以目前預估門檻當起點）')
+    p.add_argument('--no-fill', dest='fill', action='store_false', help='停用補調整（預設啟用：沒有 115 年門檻的單科關卡，以目前預估門檻當起點調整）')
+    p.add_argument('--pool', type=int, help='116 年商管群總人數（含商管外語群，115 年為 14076）；有人少考科目時必填')
+    p.add_argument('--gap', type=float, default=.4, help='沒考某科的人，該科平均比選考者低幾個標準差（預設 0.4；0＝程度相同，0.8＝都放棄最弱科）')
     a = p.parse_args(); year = a.drill_year or '116'
     if Path(a.out).resolve() == Path(a.page).resolve(): die('輸出檔不能和原網頁相同')
     head = b2.year(a.b2)
     if head != year: die(f'B2 是 {head} 學年度，不是 {year}')
-    d = read_csv(a.csv, year); T = b2.tables(a.b2); new = build(d, T)
+    d = read_csv(a.csv, year); T = b2.tables(a.b2); new, opt = build(d, T, a.pool, a.gap)
     fb = [k for k in ('p1', 'p2') if k not in d]
     s = patch(Path(a.page).read_text(encoding='utf-8'), new, from_b2=fb, fill=a.fill)
+    if opt:
+        s = replace_once(s, '不再用模考推估。</p>', '不再用模考推估。116 年可以少考科目，各科考生不同；這裡已把沒考該科的人也估算進去，所以是推估值。</p>', '自主選考說明')
     Path(a.out).parent.mkdir(parents=True, exist_ok=True); Path(a.out).write_text(s, encoding='utf-8')
     if a.drill_year: print(f'※ 演練：以 {year} 年資料當成 116 年，輸出不可上線')
     print('✓ 核對通過（累計、總人數、級分界線、不超過全體人數、往年口徑一致）')
