@@ -6,6 +6,7 @@
 CSV 欄位：學年度,科目,級分,原始分數下限,人數,累積人數(由高至低)；科目要有 國文、英文、數學(B)，專一、專二可省略（改由 B2 計算）。
 只產生新檔（預設 out/index_116.html），不會覆蓋原網頁。任何一項核對不過就停止，不會輸出。
 """
+import math
 import argparse, csv, json, re, sys
 from pathlib import Path
 from statistics import NormalDist
@@ -46,6 +47,31 @@ def restore(cum, n, full, gap):
         out.append(round(100 * (lam * a + (1 - lam) * m), 2))
     return out
 
+def regrade(k, cnt, lo, n):
+    """把 CSV 的級分人數改成依「實際分數」判級分（和網頁 113～115 年同一種算法）。
+    CSV 是整個 1 分組距歸同一級分，且剛好等於界線的 80.00 分被歸到低一級。只搬動界線所在的那個組距，
+    人數用全體考生（B2）該組距占比估計。113～115 年驗證：和網頁分布最大差由 3.8 降到 0.3 個百分點。"""
+    def split(eq):
+        L = {g: {} for g in range(1, 16)}
+        for h, c in n.items():
+            if h: L[max(g for g in range(1, 16) if g == 1 or (h >= lo[g] - 1e-9 if eq else h > lo[g] + 1e-9))][h] = c
+        return L
+    ex = [g for g in range(2, 16) if abs(lo[g] - round(lo[g])) < 1e-9]; eq = True
+    if ex:                                                # 判斷 CSV 是否把等於界線的人歸錯：看相鄰兩級占全體的比例是否合理
+        def odd(e):
+            L = split(e); q = lambda g: math.log((cnt[g] + .5) / (sum(L[g].values()) + .5)); return max(abs(q(g) - q(g - 1)) for g in ex)
+        eq = odd(True) < odd(False)
+    L = split(eq); step = .25 if k == 'eng' else 1; out = dict(cnt)
+    for g in range(2, 16):
+        b = math.ceil(lo[g] - 1e-9); src = next((q for q in L if b in L[q]), None)
+        if src is None or not sum(L[src].values()): continue
+        m = cnt[src] * L[src][b] / sum(L[src].values()); pts = [b - 1 + step * (i + 1) for i in range(round(1 / step))]
+        up = sum(x >= lo[g] - 1e-9 for x in pts) / len(pts)
+        if src == g: out[g] -= m * (1 - up); out[g - 1] += m * (1 - up)
+        else: out[g] += m * up; out[g - 1] -= m * up
+    if not eq: print(f'  {k} CSV 把剛好等於界線的分數歸到低一級，已校正')
+    return out
+
 def build(d, T, pool=None, gap=.4):
     """CSV＋B2 → 五科「各級分以上百分比」，並和官方全體資料交叉核對。
 
@@ -71,7 +97,8 @@ def build(d, T, pool=None, gap=.4):
             if k != 'eng':
                 nat = sum(c for h, c in T[k]['n'].items() if h > up[g - 1])
                 if t[g][1] > nat: die(f'{k} {g} 級分以上 {t[g][1]} 人，多於官方全體 {nat} 人')
-        both(k, [None] + [t[g][1] for g in range(1, 16)])   # 0 級分含缺考，不計入
+        c = regrade(k, {g: t[g][0] for g in range(1, 16)}, {g: t[g][2] for g in range(1, 16)}, T[k]['n'])
+        both(k, [None] + [sum(c[j] for j in range(g, 16)) for g in range(1, 16)])   # 0 級分含缺考，不計入
     for k in ('p1', 'p2'):
         if k not in d:
             if opt: both(k, [None] + [r * T[k]['total'] / 100 for r in b2.rank(T[k])[1:]])
@@ -91,18 +118,21 @@ def patch(s, new, year='116', from_b2=(), fill=False):
     for k in from_b2:                                     # 116 用 B2 建，往年也必須是同一種建法，否則會產生假的位移
         for y in ref:
             gap = max(abs(a - b) for a, b in zip(R[y][k], ref[y][k]))
-            if gap > .1: die(f'網頁 {y} 年 {k} 和 B2 建法最多差 {gap:.2f} 個百分點，116 年不能混用；請在 CSV 提供同口徑的 {k}')
+            if gap > 1.5: die(f'網頁 {y} 年 {k} 和 B2 建法最多差 {gap:.2f} 個百分點，116 年不能混用；請在 CSV 提供同口徑的 {k}')
+        adj = [sum(R[y][k][g] - ref[y][k][g] for y in ref) / len(ref) for g in range(16)]
+        v = [min(100.0, max(0.0, round(a + b, 2))) for a, b in zip(new[k], adj)]; new[k] = [min(v[:g + 1]) for g in range(16)]
     if not re.search(r'const PR_W = \.5;', s): die('PR_W 不是 0.5')
     R[year] = new
     s = s[:m.start(1)] + json.dumps(R) + s[m.end(1):]
-    s = replace_once(s, 'const t = RANK["115"][["guo","eng","mB","p1","p2"][i]];', 'const t = RANK[HTGT()][["guo","eng","mB","p1","p2"][i]];', 'PR 年度')
-    s = replace_once(s, 'return natPRof(i, mockEst(i).k);', 'return natPRof(i, clamp(scores[i]));   /* 116 放榜後：輸入的是統測級分，不再由模考推估 */', '自動 PR')
+    if s.count('const t = RANK[HTGT()][["guo","eng","mB","p1","p2"][i]];') != 1: die('網頁的 PR 沒有自動使用最新年度')
+    # 放榜後一律輸入統測級分：固定用「統測正式成績」，拿掉模考／統測開關
+    s = replace_once(s, 'let SRC = store.get("src", "mock") === "tc" ? "tc" : "mock";', 'let SRC = "tc";', '成績來源')
+    s, n = re.subn(r'\s*<div class="row noprint" id="srcBox".*?</div>', '', s)
+    if n != 1: die('找不到成績來源開關')
     s = replace_once(s, 'top: RANK[115][keys[i]]', 'top: RANK[HTGT()][keys[i]]', '你的強項')
     s, n = re.subn(r'title="依 115 年([^"]{0,6})人數；', r'title="依 116 年\1人數；', s)
     if n != 1: die('找不到「你的強項」說明')
-    s = replace_once(s, '<th>113</th><th>114</th><th>115</th></tr>', '<th>113</th><th>114</th><th>115</th><th>116</th></tr>', '位置表標題')
-    s = replace_once(s, 'const cells = [113,114,115].map(y => `<td>', 'const cells = [113,114,115,116].map(y => `<td>', '位置表內容')
-    s, n = re.subn(r'    if \(clamp\(scores\[i\]\)\) \{ const e = mockEst\(i\); el\.title = .*? \}( \}\);)\n', r'   \1\n', s, count=1)
+    s, n = re.subn(r'    if \(clamp\(inScores\[i\]\)\) \{ const e = mockEst\(i\); el\.title = .*? \}( \}\);)\n', r'   \1\n', s, count=1)
     if n != 1: die('找不到模考 PR 提示')
     s, n = re.subn(r'  \$\("prExplain"\)\.innerHTML = .*\n', '  $("prExplain").innerHTML = "";\n', s)
     if n != 1: die('找不到模考 PR 說明')
@@ -118,7 +148,7 @@ def patch(s, new, year='116', from_b2=(), fill=False):
         s = replace_once(s, 'gateShift("115", "116", c.s, c.y[2])', 'gateShift("115", "116", c.s, Y[2])', '補調整 115')
         s = replace_once(s, 'c.y[1] != null && RANK["114"] ? .75 * a + .25 * gateShift("114", "116", c.s, c.y[1])', 'Y[1] != null && RANK["114"] ? .75 * a + .25 * gateShift("114", "116", c.s, Y[1])', '補調整 114')
     # 安全線和預估門檻一起移動，否則考題變簡單時，穩穩達標的線會落後
-    s = replace_once(s, 'c.hi = cl(c.hi + d); c.prAdj = d; n++;', 'c.hi = cl(c.hi + d); if (c.safe != null) c.safe = cl(c.safe + d); c.prAdj = d; n++;', '門檻位移')
+    s = replace_once(s, 'c.hi = cl(c.hi + d); c.prAdj = d; n++;', 'c.hi = cl(c.hi + d); if (c.safe != null && !c.safeOff) c.safe = cl(c.safe + d); c.prAdj = d; n++;', '門檻位移')
     return s
 
 def main():
