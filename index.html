@@ -8,26 +8,12 @@
 <style>
 :root{
   /* 版面：單欄卡片清單，手機優先；不載入任何外部資源，可離線使用 */
-  --bg:#f3f5f7; --surface:#ffffff; --ink:#18222c; --muted:#5a6672; --line:#dbe1e7; --accent:#1c5a92;
+  --bg:#fdeaf0; --surface:#ffffff; --ink:#18222c; --muted:#5a6672; --line:#efc9d5; --accent:#1c5a92;
   --hot:#c62828;--alert:#c2187a;--alert-ink:#ffffff; --safe:#1d8a4e; --pass:#b47817; --near:#cf5f1e; --far:#7f8a95; --wait:#5567a8;
   --safe-bg:#e6f4ec; --pass-bg:#fbf1de; --near-bg:#fbe9df; --far-bg:#eceff2; --wait-bg:#e9ecf7;
   --font-body:"PingFang TC","Noto Sans TC","Microsoft JhengHei","Heiti TC",system-ui,sans-serif;
   --font-display:"Songti TC","Noto Serif TC","PMingLiU",serif;
   color-scheme:light;
-}
-@media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){
-    --bg:#0f1418; --surface:#182027; --ink:#e5ecf2; --muted:#9daab6; --line:#2a343e; --accent:#74aee3;
-    --hot:#ff6b6b;--alert:#ff4fc8;--alert-ink:#1a0012; --safe:#43c07c; --pass:#e3a744; --near:#f08b4d; --far:#8a96a2; --wait:#9aa8e0;
-    --safe-bg:#16301f; --pass-bg:#33280f; --near-bg:#3a2214; --far-bg:#232b33; --wait-bg:#222842;
-    color-scheme:dark;
-  }
-}
-:root[data-theme="dark"]{
-  --bg:#0f1418; --surface:#182027; --ink:#e5ecf2; --muted:#9daab6; --line:#2a343e; --accent:#74aee3;
-  --hot:#ff6b6b; --safe:#43c07c; --pass:#e3a744; --near:#f08b4d; --far:#8a96a2; --wait:#9aa8e0;
-  --safe-bg:#16301f; --pass-bg:#33280f; --near-bg:#3a2214; --far-bg:#232b33; --wait-bg:#222842;
-  color-scheme:dark;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
