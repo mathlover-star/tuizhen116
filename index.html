@@ -138,7 +138,13 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
   .wrap{max-width:none;padding:0}
   .noprint,.star,.more{display:none!important}
   .panel,.card{break-inside:avoid}
+  #p-list[hidden]{display:flex!important}
 }
+.tabbar{display:flex;flex-direction:column;gap:10px}
+.tabs3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tabs3 button{min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-weight:700;padding:4px;cursor:pointer}
+.tabs3 button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.tabp{display:flex;flex-direction:column;gap:14px}
 .cd-hist{font-size:.82em;color:var(--muted);margin-top:2px}
 .basic{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:.84rem;margin:0;padding:8px 10px;border-radius:10px;background:var(--wait-bg)}.basic dt{color:var(--muted);white-space:nowrap}.basic dd{margin:0}.dim{color:var(--muted)}.chgv{color:var(--pass);font-weight:600}.cd-cp{font-size:.84rem;color:var(--muted);margin-top:3px}.cd-cp.all{margin:4px 0 2px;color:var(--ink)}.cd-cp .y1{color:var(--safe)}.cd-cp .y5{color:var(--pass)}.cd-cp .y0{color:var(--near)}
 .cd-alert{font-size:.84rem;margin-top:4px;line-height:1.55}.yl{font-size:.84rem;color:var(--muted);line-height:1.6}.yl .y1{color:var(--safe);font-weight:700}.yl .y0{color:var(--near);font-weight:700}.yl .y5{font-weight:700}details.more>summary{color:var(--accent);font-weight:600;cursor:pointer}details.more[open]>summary{margin-bottom:6px}.more .chip{display:block;border-radius:10px;margin:6px 0}.more .mh{font-weight:700;margin-top:10px;color:var(--ink)}.more .chg{margin:6px 0}
@@ -186,39 +192,24 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
     </details>
   </section>
 
-  <section class="panel noprint" aria-label="篩選與搜尋">
-    <div class="row">
+
+  <nav class="tabbar noprint" id="tabbar" aria-label="選擇要看的部分">
+    <div class="row"><span class="note">報考群類</span>
       <div class="seg" role="group" aria-label="群別">
         <button type="button" data-g="all" aria-pressed="true">全部</button>
         <button type="button" data-g="09" aria-pressed="false">09 商管</button>
         <button type="button" data-g="21" aria-pressed="false">21 資管</button>
       </div>
-      <select class="sel" id="school" aria-label="選擇學校"></select>
     </div>
-    <div class="row" style="margin-top:8px">
-      <select class="sel" id="dept" aria-label="選擇科系"></select>
-      <button class="ghost" id="favOnly" type="button" aria-pressed="false">☆ 只看收藏</button>
-      <button class="ghost" id="hideLow" type="button" aria-pressed="false">隱藏分數高出很多的校系</button>
+    <div class="tabs3" role="tablist">
+      <button type="button" role="tab" id="tab-list" data-tab="list" aria-controls="p-list" aria-selected="true">校系清單</button>
+      <button type="button" role="tab" id="tab-plan" data-tab="plan" aria-controls="p-plan" aria-selected="false">6 個志願</button>
+      <button type="button" role="tab" id="tab-combo" data-tab="combo" aria-controls="p-combo" aria-selected="false">選考科目</button>
     </div>
-    <div style="margin-top:10px">
-      <div class="row" style="justify-content:space-between"><b style="font-size:.95rem">點選你有把握的科目，只看採計到的校系</b><button class="linkbtn" id="pickClear" type="button">清除</button></div>
-      <div class="picks" id="picks" role="group" aria-label="自由點選採計科目"></div>
-      <div class="seg" id="pickMode" role="group" aria-label="比對方式" style="margin-top:8px">
-        <button type="button" data-pm="any" aria-pressed="true">採計其中任一科</button>
-        <button type="button" data-pm="all" aria-pressed="false">每科都採計</button>
-        <button type="button" data-pm="only" aria-pressed="false">只採計這些科</button>
-      </div>
-      <p class="note" id="pickNote" style="margin:6px 0 0">不點任何科目＝不限制。「採計」是 116 年第一、二階段會用到的科目。</p>
-    </div>
-    <div class="row" style="margin-top:8px">
-      <div class="seg" role="group" aria-label="排序">
-        <button type="button" data-sort="strict" aria-pressed="true">越少人能過<br>越前面</button>
-        <button type="button" data-sort="margin" aria-pressed="false">高出門檻<br>越多越前面</button>
-        <button type="button" data-sort="fit" aria-pressed="false">科目越符合<br>越前面</button>
-      </div>
-    </div>
-  </section>
+  </nav>
 
+  <div class="tabp" id="p-plan" role="tabpanel" aria-labelledby="tab-plan" hidden>
+  <p class="note" id="planCond" style="margin:0" hidden></p>
   <section class="panel plan6 noprint" aria-labelledby="h-plan">
     <h2 id="h-plan">幫我排 6 個志願</h2>
     <p class="note" style="margin:4px 0 8px">從你願意讀的校系裡排：先保留想挑戰的，再用最少的名額把「至少通過一個第一階段」的機會拉高，也避免太多志願都靠同一科剛好過。不會改動你的收藏。</p>
@@ -234,6 +225,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
     <div class="row" style="margin-top:10px"><button class="ghost" id="planFav" type="button">全部加入收藏</button></div>
     <details style="margin-top:10px"><summary>你的收藏搭配得好不好？</summary><div id="favMix"></div></details>
   </section>
+  </div>
+  <div class="tabp" id="p-combo" role="tabpanel" aria-labelledby="tab-combo" hidden>
   <section class="panel noprint" aria-labelledby="h-combo">
     <h2 id="h-combo">統測要選考哪幾科？</h2>
     <p class="note" style="margin:4px 0 8px">用你現在輸入的級分，比較不同考科組合：考的科目越少，能報的校系越少，但可以把力氣放在擅長的科目。單群至少考 2 科、含 1 科專業科目。這只是依目前分數的試算，不是保證。</p>
@@ -245,6 +238,34 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
     </div>
     <div class="row" style="margin-top:8px"><button class="ghost" id="comboBtn" type="button">幫我比較</button></div>
     <div id="comboOut"></div>
+  </section>
+  </div>
+  <div class="tabp" id="p-list" role="tabpanel" aria-labelledby="tab-list">
+  <section class="panel noprint" aria-label="篩選與搜尋">
+    <div class="row">
+      <select class="sel" id="school" aria-label="選擇學校"></select>
+      <select class="sel" id="dept" aria-label="選擇科系"></select>
+      <button class="ghost" id="favOnly" type="button" aria-pressed="false">☆ 只看收藏</button>
+      <button class="ghost" id="hideLow" type="button" aria-pressed="false">隱藏分數高出很多的校系</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <div class="seg" role="group" aria-label="排序">
+        <button type="button" data-sort="strict" aria-pressed="true">越少人能過<br>越前面</button>
+        <button type="button" data-sort="margin" aria-pressed="false">高出門檻<br>越多越前面</button>
+        <button type="button" data-sort="fit" aria-pressed="false">科目越符合<br>越前面</button>
+      </div>
+    </div>
+    <details id="pickBox" style="margin-top:10px">
+      <summary>依採計科目篩選<span id="pickOn"></span></summary>
+      <div class="row" style="justify-content:space-between"><b style="font-size:.95rem">點選你有把握的科目，只看採計到的校系</b><button class="linkbtn" id="pickClear" type="button">清除</button></div>
+      <div class="picks" id="picks" role="group" aria-label="自由點選採計科目"></div>
+      <div class="seg" id="pickMode" role="group" aria-label="比對方式" style="margin-top:8px">
+        <button type="button" data-pm="any" aria-pressed="true">採計其中任一科</button>
+        <button type="button" data-pm="all" aria-pressed="false">每科都採計</button>
+        <button type="button" data-pm="only" aria-pressed="false">只採計這些科</button>
+      </div>
+      <p class="note" id="pickNote" style="margin:6px 0 0">不點任何科目＝不限制。「採計」是 116 年第一、二階段會用到的科目。</p>
+    </details>
   </section>
   <section class="panel" aria-labelledby="h-sum">
     <h2 id="h-sum">結果分成四類<span class="noprint">（點選可只看該類）</span></h2>
@@ -278,6 +299,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
       <div class="tablewrap"><table class="hist" id="extra"></table></div>
     </details>
   </section>
+
+  </div>
+  <button class="ghost more noprint" id="toTabs" type="button">回到分頁選單</button>
 
   <section class="panel noprint">
     <details id="impBox">
@@ -975,7 +999,7 @@ function planHTML(all){
   const {out, pool, cover, add, coverAdd} = makePlan(all, nChal, src);
   out.forEach(x => { if (x.e.full) x.role = "一定過"; });   /* 檢驗版50：每一關和同分比序都滿級分，一定通過，不分保底或想讀 */
   planKeys = out.map(x => keyOf(x.e.r));
-  const pre = src !== planSrc ? `<p class="note">你還沒有收藏校系，先從全部校系排。到下面的清單按 ☆ 收藏「願意讀」的校系（建議 8～15 個），就會只從收藏裡排。</p>` : "";
+  const pre = src !== planSrc ? `<p class="note">你還沒有收藏校系，先從全部校系排。到「校系清單」按 ☆ 收藏「願意讀」的校系（建議 8～15 個），就會只從收藏裡排。</p>` : "";
   if (!out.length) return `<p class="empty">目前的條件下找不到可以排的校系。可以放寬群別、清除點選的科目，或多收藏幾個校系。</p>`;
   const RC = {"挑戰":"near", "穩住機會":"pass", "想讀":"pass", "保底":"safe", "一定過":"safe"};
   const items = out.map(x => {
@@ -1064,6 +1088,9 @@ function render(){
   $("picks").innerHTML = SUBJ.map((s,i) => `<button type="button" class="pick" data-pick="${i}" aria-pressed="${picks.has(i)}">${s}</button>`).join("");
   document.querySelectorAll("[data-pm]").forEach(b => b.setAttribute("aria-pressed", b.dataset.pm === pickMode));
   $("pickClear").hidden = !picks.size;
+  const pkTxt = picks.size ? {any:"採計其中任一科",all:"每科都採計",only:"只採計這些科"}[pickMode] + "：" + names([...picks].sort()) : "";
+  $("pickOn").textContent = pkTxt ? `（${pkTxt}）` : "";
+  $("planCond").hidden = !pkTxt; $("planCond").textContent = pkTxt ? `你在「校系清單」設了採計科目條件（${pkTxt}），這裡也只從符合的校系排。` : "";
   $("planOut").innerHTML = planHTML(all);
   $("favMix").innerHTML = favMixHTML(all);
   document.querySelectorAll("[data-plm]").forEach(b => b.setAttribute("aria-pressed", b.dataset.plm === planMode));
@@ -1336,7 +1363,9 @@ function exportAudit(){
 
 document.addEventListener("click", ev => {
   const t = ev.target.closest("button"); if (!t) return;
-  if (t.dataset.src) { SRC = t.dataset.src; store.set("src", SRC); srcUI(); render(); }
+  if (t.dataset.tab) document.querySelectorAll("[data-tab]").forEach(b => { const on = b === t; b.setAttribute("aria-selected", on); $("p-" + b.dataset.tab).hidden = !on; });
+  else if (t.id === "toTabs") { $("tabbar").scrollIntoView({block: "start"}); document.querySelector('[data-tab][aria-selected="true"]').focus({preventScroll: true}); }
+  else if (t.dataset.src) { SRC = t.dataset.src; store.set("src", SRC); srcUI(); render(); }
   else if (t.dataset.d) setScore(+t.dataset.i, inScores[+t.dataset.i] + Number(t.dataset.d));
   else if (t.dataset.g) { state.g = t.dataset.g; store.set("g", state.g); syncSchools(); refilter(); }
   else if (t.dataset.plm) { planMode = t.dataset.plm; store.set("planMode", planMode); render(); }
