@@ -130,7 +130,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
   .step{width:170px}
   .step button{flex-basis:48px;height:44px}
   .step input{height:44px}
-  .tiles{grid-template-columns:repeat(2,1fr)}
+  .tiles{gap:6px}
+  .tile{padding:6px 1px}
+  .tile b{font-size:1.3rem}
+  .tile span{font-size:.78rem;display:block;line-height:1.35}
+  .t-wait span{display:inline}
 }
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 @media print{
@@ -1059,7 +1063,7 @@ function render(){
   if (state.cat === "out" && !counts.out) state.cat = null;
   $("tiles").innerHTML = ["safe","pass","near","far"].map(c =>
     `<button type="button" class="tile t-${c}" data-cat="${c}" aria-pressed="${state.cat === c}"><b>${counts[c]}</b><span>${NAME[c]}</span></button>`).join("") +
-    `<button type="button" class="tile t-wait" data-cat="wait" aria-pressed="${state.cat === "wait"}"><span>${NAME.wait}</span><b>${counts.wait}</b><span>個校系</span></button>`;
+    `<button type="button" class="tile t-wait" data-cat="wait"${counts.wait || state.cat === "wait" ? "" : " hidden"} aria-pressed="${state.cat === "wait"}"><span>${NAME.wait}</span><b>${counts.wait}</b><span>個校系</span></button>`;
   $("sens").innerHTML = sensHTML(rows);
   let list = all;
   if (q) list = list.filter(e => e.r.dept === q);
@@ -1081,7 +1085,7 @@ function render(){
   $("more").textContent = `再顯示 ${Math.min(PAGE, rest)} 個（還有 ${rest} 個）`;
   let info = narrowed
     ? `符合條件的校系 ${list.length} 個。${conds.length ? "（目前套用：" + conds.join("、") + "）" : ""}`
-    : `下面列出穩穩達標、達標但不穩、差一點，共 ${list.length} 個。「還有距離」${counts.far} 個、「還不能判斷」${counts.wait} 個，點上面的格子就能看。`;
+    : `下面列出穩穩達標、達標但不穩、差一點，共 ${list.length} 個。「還有距離」${counts.far} 個${counts.wait ? "、" : "，"}${counts.wait ? `「還不能判斷」${counts.wait} 個，` : ""}點上面的格子就能看。`;
   if (picks.size === 5 && pickMode === "only") info = "（五科全點，等於不限制。）" + info;
   if (picks.size) info = `只看${{any:"採計其中任一科",all:"每科都採計",only:"只採計這些科"}[pickMode]}：${names([...picks].sort())}。` + info;
   $("info").textContent = info;
