@@ -90,7 +90,7 @@ const mock=()=>st.src==='mock',cur=()=>st.S[st.src];
 // 沒考、第一階段也沒採計，但後面會用到：可以報。同分超額會比到沒考的科目時，最後一關合計要比三模型最高門檻高 2 級（資管 3 級，模考各加 1 級）才算達標（T80，使用者 2026-12-27 定案）
 // 沒過門檻的輪不到比同分，不提；五科都有的，最後一關剛好等於最高門檻時提醒可能要再比哪幾科（使用者 2026-12-27）
 const top3=c=>Math.max(...c.slice(1)),pass=r=>r.c.every(c=>sum(c)>=top3(c)),tie=r=>[...(r.x||'')].filter(i=>sv[i]===-1),risk=r=>{const c=r.c[r.c.length-1];return pass(r)&&tie(r).length>0&&sum(c)-top3(c)<(r.g==='21'?3:2)+(mock()?1:0)};
-const eq=r=>{const c=r.c[r.c.length-1],x=[...(r.x||'')];return pass(r)&&sum(c)===top3(c)&&x.length&&!tie(r).length&&x.join('')!==[...c[0]].sort().join('')?`<p class="lo eq">最後一關和門檻同分，可能要再比${x.map(i=>N[i]).join('、')}${x.length>1?'的總分':''}。你${mock()?'換算後':''}是 ${sum([x])} 分。</p>`:''};
+const eq=r=>{const c=r.c[r.c.length-1],x=[...(r.x||'')];return pass(r)&&sum(c)===top3(c)&&x.length&&!tie(r).length&&x.join('')!==[...c[0]].sort().join('')?`<p class="lo eq">最後一關和預估門檻同分，可能要再比${x.map(i=>N[i]).join('、')}${x.length>1?'的總級分':''}。你${mock()?'換算後':''}${x.length>1?'合計':'是'} ${sum([x])} 級分。</p>`:''};
 const aft=r=>{const l=a=>a.map(i=>N[i]).join('、'),h=[...''+r.z].sort().filter(i=>sv[i]===-1),o=tie(r);return eq(r)+(h.length?`<p class="w">沒考${l(h)}可報名，${risk(r)?`但同分要比${l(o)}，很容易被刷掉。`:o.length&&pass(r)?`分數夠高較不怕同分，但二階算${l(h)}會吃虧。`:`但二階會算${l(h)}，比較吃虧。`}</p>`:'')};
 const why=r=>{const m=N.filter((_,i)=>sv[i]===-1&&r.f.includes(i));return m.length?`${m.join('、')}沒考`:'0 級分不符合規定'};
 // 模考 → 統測級分：和正式網站同一套換算。沒考的科目不參考，其餘權重等比例放大（燈號改灰色）；0 級分照 0 算
