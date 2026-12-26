@@ -155,6 +155,21 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .cd-alert{font-size:.84rem;margin-top:4px;line-height:1.55}.yl{font-size:.84rem;color:var(--muted);line-height:1.6}.yl .y1{color:var(--safe);font-weight:700}.yl .y0{color:var(--near);font-weight:700}.yl .y5{font-weight:700}details.more>summary{color:var(--accent);font-weight:600;cursor:pointer}details.more[open]>summary{margin-bottom:6px}.more .chip{display:block;border-radius:10px;margin:6px 0}.more .mh{font-weight:700;margin-top:10px;color:var(--ink)}.more .chg{margin:6px 0}
 .cd-hist b{font-weight:600;padding:0 2px}
 .cd-hist b.hy{color:var(--safe)} .cd-hist b.hn{color:var(--near)} .cd-hist b.hm{color:var(--wait)}
+/* 答案卡輸入：每科 0～15，兩排各 8 格 */
+html,body{-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important}
+#scores.scores{display:grid;grid-template-columns:1fr;gap:0}
+#scores .sc{display:block;padding:10px 0;border-top:1px solid var(--line)}
+#scores .sc:first-child{border-top:0}
+.sch{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:7px;font-size:14px}
+.scn{font-weight:700;color:var(--ink)}.scv{color:var(--muted);font-size:13px}.scv b{color:var(--ink);font-size:16px;font-variant-numeric:tabular-nums}
+.omr{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:7px 6px}
+.omr button{height:34px;padding:0;border:1.5px solid #d98aa6;border-radius:17px;background:transparent;color:#a8446a;font:500 13px/1 var(--font-body);font-variant-numeric:tabular-nums;cursor:pointer;touch-action:manipulation}
+.omr button[aria-pressed=true]{background:#22262c;border-color:#22262c;color:#fff;font-weight:700}
+.omr button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.omr button:disabled{cursor:not-allowed}
+.sc.off .omr{opacity:.35}.sc.off .scn{text-decoration:line-through;color:var(--muted)}
+@media (min-width:641px){.omr{grid-template-columns:repeat(16,minmax(0,1fr))}#scores .sc{display:grid;grid-template-columns:130px 1fr;align-items:center;gap:14px}.sch{margin:0}}
+@media print{.omr button{print-color-adjust:exact;-webkit-print-color-adjust:exact;height:22px}}
 </style>
 </head>
 <body>
@@ -173,7 +188,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
     <p class="note noprint" style="margin:4px 0 0">跨考 53／56 的同學：專二請填商管卷（會計、經濟）的成績，外英卷的專二（英文閱讀與寫作）不能代替。</p>
     <div class="scores" id="scores" style="margin-top:10px"></div>
     <div class="row noprint" style="margin-top:10px;justify-content:space-between">
-      <span class="note">每科 0～15 級分。<label style="white-space:nowrap"><input type="checkbox" id="remember"> 在這台裝置記住我的成績和收藏</label><br>沒勾選時，重新整理或關掉頁面就會清除，適合用別人的電腦或手機。</span>
+      <span class="note">點數字塗卡，每科 0～15 級分。<label style="white-space:nowrap"><input type="checkbox" id="remember"> 在這台裝置記住我的成績和收藏</label><br>沒勾選時，重新整理或關掉頁面就會清除，適合用別人的電腦或手機。</span>
       <button class="ghost" id="reset" type="button">恢復示範分數</button>
     </div>
     <details class="noprint" style="margin-top:8px">
@@ -1248,16 +1263,17 @@ function rankUI(){
 }
 function srcUI(){ document.querySelectorAll("#srcBox [data-src]").forEach(b => { const on = b.dataset.src === SRC; b.setAttribute("aria-pressed", on); b.style.fontWeight = on ? "700" : "400"; b.style.outline = on ? "2px solid currentColor" : "none"; }); }
 function buildScores(){ srcUI();
-  $("scores").innerHTML = SUBJ.map((s,i) => `<div class="sc"><label for="s${i}">${s}</label>
-    <div class="step"><button type="button" data-d="-1" data-i="${i}" aria-label="${s}減一">−</button>
-    <input id="s${i}" type="number" inputmode="numeric" min="0" max="15" value="${inScores[i]}">
-    <button type="button" data-d="1" data-i="${i}" aria-label="${s}加一">＋</button></div></div>`).join("");
+  $("scores").innerHTML = SUBJ.map((s,i) => `<div class="sc"><div class="sch"><span class="scn">${s}</span><span class="scv"><b id="sv${i}">${inScores[i]}</b> 級分</span></div>
+    <input id="s${i}" type="hidden" value="${inScores[i]}">
+    <div class="omr" role="group" aria-label="${s}級分">${Array.from({length:16},(_,v)=>`<button type="button" data-sv="${v}" data-i="${i}" aria-label="${s} ${v} 級分" aria-pressed="${v === inScores[i]}">${v}</button>`).join("")}</div></div>`).join("");
   $("prBox").innerHTML = SUBJ.map((s,i) => `<label>${s} <input id="pr${i}" type="number" inputmode="numeric" min="0" max="100" placeholder="—" value="${prs[i] ?? ""}" style="width:64px;height:34px;border:1px solid var(--line);border-radius:8px;text-align:center;background:var(--surface);color:var(--ink)"></label>`).join("");
   skipUI();
 }
 function setScore(i, v){
   v = clamp(v);
-  inScores[i] = v; $("s" + i).value = v; isDemo = false; store.set("scores", inScores); render();
+  inScores[i] = v; $("s" + i).value = v; $("sv" + i).textContent = v;
+  document.querySelectorAll(`.omr [data-i="${i}"]`).forEach(b => b.setAttribute("aria-pressed", +b.dataset.sv === v));
+  isDemo = false; store.set("scores", inScores); render();
 }
 function refilter(){ state.shown = PAGE; render(); }
 /* ───────── 統測選考組合比較 ───────── */
@@ -1380,7 +1396,7 @@ document.addEventListener("click", ev => {
   if (t.dataset.tab) document.querySelectorAll("[data-tab]").forEach(b => { const on = b === t; b.setAttribute("aria-selected", on); $("p-" + b.dataset.tab).hidden = !on; });
   else if (t.id === "toTabs") { $("tabbar").scrollIntoView({block: "start"}); document.querySelector('[data-tab][aria-selected="true"]').focus({preventScroll: true}); }
   else if (t.dataset.src) { SRC = t.dataset.src; store.set("src", SRC); srcUI(); render(); }
-  else if (t.dataset.d) setScore(+t.dataset.i, inScores[+t.dataset.i] + Number(t.dataset.d));
+  else if (t.dataset.sv) setScore(+t.dataset.i, +t.dataset.sv);
   else if (t.dataset.g) { state.g = t.dataset.g; store.set("g", state.g); syncSchools(); refilter(); }
   else if (t.dataset.plm) { planMode = t.dataset.plm; store.set("planMode", planMode); render(); }
   else if (t.dataset.pls) { planSrc = t.dataset.pls; store.set("planSrc", planSrc); render(); }
