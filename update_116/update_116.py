@@ -83,7 +83,8 @@ def build(d, T, pool=None, gap=.4):
     if opt and not pool: die(f'各科總人數不同 {tot}，表示有人少考科目；請用 --pool 提供 116 年商管群總人數（含商管外語群）')
     if opt and pool < max(tot.values()): die(f'--pool {pool} 少於某科人數 {tot}')
     if not opt and tot['guo'] != p2pool: die(f"CSV 總人數 {tot['guo']} 不等於 B2 專二商業與管理群 到考＋缺考 {p2pool}；若是自主選考造成，請用 --pool 提供商管群總人數")
-    P115 = 14076; T115 = {'guo': 13530, 'eng': 13512, 'mB': 13464, 'p1': 15948, 'p2': 13404}   # 115 年全考時的總人數與到考人數
+    P115 = 14076; T115 = {'guo': 13530, 'eng': 13512, 'mB': 13464, 'p1': 15948, 'p2': 13404}   # 115 年全考時的總人數與到考人數；15948 是 B2 專一（含外語群）
+    if 'p1' in d: T115['p1'] = 13468                       # CSV 的專一只有商管群，要用商管群的到考人數
     out = {}
     def both(k, cum):                                     # cum[g]＝g 級分以上人數
         n = cum[1]; full = max(n, pool / P115 * T115[k]) if opt else n
