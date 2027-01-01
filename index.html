@@ -97,7 +97,9 @@ const bar=r=>{const z=r.f.filter(i=>sv[i]===0).length;return r.f.some(i=>sv[i]==
 // 超過門檻較多：模考＝每科少 1 級仍高於三個模型門檻；統測＝平均每科多 0.5 級以上（逐關算，看最緊的那關）
 // 統測那一關已經滿分（每科 15），門檻不可能更高，就算超過門檻較多；模考是換算的，統測還會變，不適用（使用者 2026-12-27）
 const maxd=c=>!mock()&&sum(c)===15*c[0].length;
-const tier=r=>{const m=[1,2,3].map(j=>Math.min(...r.c.map(c=>maxd(c)?1:(sum(c)-c[j])/c[0].length))),k=m.filter(x=>x>=0).length;return k===3?(!risk(r)&&(mock()?Math.min(...m)>1:Math.min(...m)>=.5)?0:1):4-k};
+// 例外：最後一關最高門檻本身就是滿分，滿分也只是同分；同分要比的科目沒有全滿分，就不算超過門檻較多（T151）
+const top15=(r,c)=>maxd(c)&&!(c===r.c[r.c.length-1]&&top3(c)>=sum(c)&&[...(r.x||'')].some(i=>sv[i]!==15));
+const tier=r=>{const m=[1,2,3].map(j=>Math.min(...r.c.map(c=>top15(r,c)?1:(sum(c)-c[j])/c[0].length))),k=m.filter(x=>x>=0).length;return k===3?(!risk(r)&&(mock()?Math.min(...m)>1:Math.min(...m)>=.5)?0:1):4-k};
 // 學校、科系都可複選，選項互相對應：選了學校只列那些學校有的科系，反過來也一樣；st.u、st.k＝已選的
 const hit=(v,x)=>!v.length||v.includes(x),pick=(P,c)=>{const A=k=>[...new Set(P.map(r=>r[k]))];for(const k of['u','k']){const a=A(k);st[k]=[].concat(st[k]||[]).filter(x=>a.includes(x))}
  if(!P.some(r=>hit(st.u,r.u)&&hit(st.k,r.k)))st[c==='k'?'u':'k']=[];
